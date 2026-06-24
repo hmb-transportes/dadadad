@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1e40af">
+    <meta name="description" content="HMB Track - Sistema inteligente de controle de motoristas e entregas em tempo real">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HMB Track">
+    
+    <!-- Open Graph -->
+    <meta property="og:title" content="HMB Track">
+    <meta property="og:description" content="Sistema inteligente de controle de motoristas e entregas em tempo real">
+    <meta property="og:type" content="website">
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <title>HMB Track</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/firebase@9.22.0/firebase-app-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/firebase@9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/firebase@9.22.0/firebase-firestore-compat.js"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <link rel="stylesheet" href="ui.css">
+</head>
+<body>
+    <!-- ==================== TELA SPLASH ==================== -->
+    <div id="splash-screen" class="screen active">
+        <div class="splash-container">
+            <div class="splash-logo">
+                <div class="logo-ring-outer"></div>
+                <div class="logo-ring-inner"></div>
+                <div class="logo-text">HMB <span class="logo-text-blue">Track</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA HOME ==================== -->
+    <div id="home-screen" class="screen">
+        <div class="home-container">
+            <div class="home-logo">
+                <div class="logo-ring-outer float-animation"></div>
+                <div class="logo-ring-inner"></div>
+            </div>
+            
+            <div class="home-buttons">
+                <button class="home-btn driver-btn" onclick="showScreen('login-screen'); setRole('driver')">
+                    <span class="btn-icon">🧑‍✈️</span>
+                    <span class="btn-text">Motorista</span>
+                </button>
+                
+                <button class="home-btn admin-btn" onclick="showScreen('login-screen'); setRole('admin')">
+                    <span class="btn-icon">👨‍💼</span>
+                    <span class="btn-text">Administrador</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA LOGIN ==================== -->
+    <div id="login-screen" class="screen">
+        <div class="login-container">
+            <button class="back-btn" onclick="showScreen('home-screen')">← Voltar</button>
+            
+            <div class="login-tabs">
+                <button class="tab-btn active" data-tab="login" onclick="switchTab('login')">Entrar</button>
+                <button class="tab-btn" data-tab="register" onclick="switchTab('register')">Criar Conta</button>
+            </div>
+            
+            <!-- Formulário de Login -->
+            <div id="login-form" class="auth-form active">
+                <div class="form-group">
+                    <label>E-mail</label>
+                    <input type="email" id="login-email" placeholder="seu@email.com" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Senha</label>
+                    <div class="password-input">
+                        <input type="password" id="login-password" placeholder="••••••••" required>
+                        <button class="toggle-password" onclick="togglePassword('login-password')">👁</button>
+                    </div>
+                </div>
+                
+                <button class="auth-btn" onclick="handleLogin()">Entrar</button>
+                
+                <button class="forgot-btn" onclick="showScreen('forgot-screen')">Esqueci minha senha</button>
+            </div>
+            
+            <!-- Formulário de Registro -->
+            <div id="register-form" class="auth-form">
+                <div class="form-group">
+                    <label>Nome Completo</label>
+                    <input type="text" id="register-name" placeholder="Seu nome" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>E-mail</label>
+                    <input type="email" id="register-email" placeholder="seu@email.com" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Senha</label>
+                    <div class="password-input">
+                        <input type="password" id="register-password" placeholder="••••••••" required>
+                        <button class="toggle-password" onclick="togglePassword('register-password')">👁</button>
+                    </div>
+                </div>
+                
+                <div class="form-group" id="vehicle-group" style="display: none;">
+                    <label>Veículo</label>
+                    <input type="text" id="register-vehicle" placeholder="Placa do veículo">
+                </div>
+                
+                <div class="form-group" id="code-group" style="display: none;">
+                    <label>Código de Vinculação</label>
+                    <input type="text" id="register-code" placeholder="Código da empresa">
+                </div>
+                
+                <button class="auth-btn" onclick="handleRegister()">Criar Conta</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA RECUPERAÇÃO DE SENHA ==================== -->
+    <div id="forgot-screen" class="screen">
+        <div class="forgot-container">
+            <button class="back-btn" onclick="showScreen('login-screen')">← Voltar</button>
+            
+            <h2>Recuperar Senha</h2>
+            
+            <!-- Etapa 1: Inserir e-mail -->
+            <div id="forgot-step-1" class="forgot-step active">
+                <p>Insira seu e-mail para receber um código de recuperação.</p>
+                <div class="form-group">
+                    <label>E-mail</label>
+                    <input type="email" id="forgot-email" placeholder="seu@email.com" required>
+                </div>
+                <button class="auth-btn" onclick="sendForgotCode()">Enviar Código</button>
+            </div>
+            
+            <!-- Etapa 2: Inserir código -->
+            <div id="forgot-step-2" class="forgot-step">
+                <p>Insira o código de 6 dígitos enviado para seu e-mail.</p>
+                <div class="form-group">
+                    <label>Código</label>
+                    <input type="text" id="forgot-code" placeholder="000000" maxlength="6" required>
+                </div>
+                <button class="auth-btn" onclick="verifyForgotCode()">Verificar Código</button>
+            </div>
+            
+            <!-- Etapa 3: Nova senha -->
+            <div id="forgot-step-3" class="forgot-step">
+                <p>Digite sua nova senha.</p>
+                <div class="form-group">
+                    <label>Nova Senha</label>
+                    <div class="password-input">
+                        <input type="password" id="new-password" placeholder="••••••••" required>
+                        <button class="toggle-password" onclick="togglePassword('new-password')">👁</button>
+                    </div>
+                </div>
+                <button class="auth-btn" onclick="resetPassword()">Atualizar Senha</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TELA MOTORISTA ==================== -->
+    <div id="driver-screen" class="screen">
+        <div class="driver-layout">
+            <!-- Sidebar -->
+            <aside class="driver-sidebar">
+                <div class="sidebar-logo">
+                    <div class="logo-ring-small"></div>
+                    <span>HMB Track</span>
+                </div>
+                
+                <nav class="sidebar-nav">
+                    <button class="nav-item active" onclick="showDriverSection('home')">
+                        <span>🏠</span>
+                        <span>Início</span>
+                    </button>
+                    <button class="nav-item" onclick="showDriverSection('company')">
+                        <span>🏢</span>
+                        <span>Vincular Empresa</span>
+                    </button>
+                    <button class="nav-item" onclick="showDriverSection('profile')">
+                        <span>👤</span>
+                        <span>Perfil</span>
+                    </button>
+                </nav>
+            </aside>
+            
+            <!-- Conteúdo Principal -->
+            <main class="driver-main">
+                <!-- Topbar -->
+                <header class="driver-topbar">
+                    <div class="topbar-left">
+                        <div class="logo-ring-small"></div>
+                        <span class="topbar-title">HMB Track</span>
+                    </div>
+                    <div class="topbar-center">
+                        <span id="driver-name-display">Motorista</span>
+                    </div>
+                    <div class="topbar-right">
+                        <div class="gps-indicator">
+                            <span class="gps-dot"></span>
+                            <span>GPS Ao Vivo</span>
+                        </div>
+                    </div>
+                </header>
+                
+                <!-- Seção Início -->
+                <section id="driver-home" class="driver-section active">
+                    <!-- Hero -->
+                    <div class="driver-hero">
+                        <div class="hero-avatar">
+                            <span id="hero-avatar-text">M</span>
+                        </div>
+                        <div class="hero-info">
+                            <h2 id="hero-name">Motorista</h2>
+                            <p id="hero-vehicle">Veículo: --</p>
+                            <div class="hero-badges">
+                                <span class="badge status-badge" id="hero-status">🟢 Online</span>
+                                <span class="badge company-badge" id="hero-company">Sem empresa</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Entregas Pendentes -->
+                    <div class="deliveries-section">
+                        <h3>Entregas Pendentes</h3>
+                        <div id="pending-deliveries" class="deliveries-list">
+                            <p class="empty-state">Nenhuma entrega pendente</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Entregas Concluídas -->
+                    <div class="deliveries-section">
+                        <h3>Entregas Concluídas</h3>
+                        <div id="completed-deliveries" class="deliveries-list">
+                            <p class="empty-state">Nenhuma entrega concluída</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Botão Nova Entrega -->
+                    <button class="fab-btn" onclick="showNewDeliveryModal()">+ Nova Entrega</button>
+                </section>
+                
+                <!-- Seção Vincular Empresa -->
+                <section id="driver-company" class="driver-section">
+                    <h2>Vincular Empresa</h2>
+                    <div class="form-group">
+                        <label>Código da Empresa</label>
+                        <input type="text" id="link-company-code" placeholder="Insira o código da empresa">
+                    </div>
+                    <button class="auth-btn" onclick="linkToCompany()">Solicitar Vinculação</button>
+                    
+                    <div id="link-status" class="link-status"></div>
+                </section>
+                
+                <!-- Seção Perfil -->
+                <section id="driver-profile" class="driver-section">
+                    <h2>Perfil</h2>
+                    <div class="profile-info">
+                        <div class="profile-item">
+                            <label>Nome</label>
+                            <span id="profile-name">--</span>
+                        </div>
+                        <div class="profile-item">
+                            <label>E-mail</label>
+                            <span id="profile-email">--</span>
+                        </div>
+                        <div class="profile-item">
+                            <label>Veículo</label>
+                            <span id="profile-vehicle">--</span>
+                        </div>
+                        <div class="profile-item">
+                            <label>Empresa</label>
+                            <span id="profile-company">--</span>
+                        </div>
+                    </div>
+                    
+                    <button class="logout-btn" onclick="handleLogout()">🚪 Sair</button>
+                    <button class="switch-btn" onclick="switchRole()">🔄 Trocar para Admin</button>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- ==================== TELA ADMINISTRADOR ==================== -->
+    <div id="admin-screen" class="screen">
+        <div class="admin-layout">
+            <!-- Sidebar -->
+            <aside class="admin-sidebar">
+                <div class="sidebar-logo">
+                    <div class="logo-ring-small"></div>
+                    <span>HMB Track</span>
+                </div>
+                
+                <nav class="sidebar-nav">
+                    <button class="nav-item active" onclick="showAdminSection('dashboard')">
+                        <span>📊</span>
+                        <span>Dashboard</span>
+                    </button>
+                    <button class="nav-item" onclick="showAdminSection('drivers')">
+                        <span>🧑‍✈️</span>
+                        <span>Motoristas</span>
+                    </button>
+                    <button class="nav-item" onclick="showAdminSection('deliveries')">
+                        <span>📦</span>
+                        <span>Entregas</span>
+                    </button>
+                    <button class="nav-item" onclick="showAdminSection('reports')">
+                        <span>📈</span>
+                        <span>Relatórios</span>
+                    </button>
+                    <button class="nav-item" onclick="showAdminSection('profile')">
+                        <span>👤</span>
+                        <span>Perfil</span>
+                    </button>
+                </nav>
+            </aside>
+            
+            <!-- Conteúdo Principal -->
+            <main class="admin-main">
+                <!-- Dashboard -->
+                <section id="admin-dashboard" class="admin-section active">
+                    <h2>Dashboard</h2>
+                    
+                    <!-- Código da Empresa -->
+                    <div class="company-code-card">
+                        <h3>Código da Empresa</h3>
+                        <div class="code-display">
+                            <span id="company-code-display">---</span>
+                            <button class="copy-btn" onclick="copyCompanyCode()">📋</button>
+                        </div>
+                        <p>Compartilhe este código com os motoristas para vinculação</p>
+                    </div>
+                    
+                    <!-- Estatísticas -->
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <span class="stat-number" id="stat-total">0</span>
+                            <span class="stat-label">Total Hoje</span>
+                        </div>
+                        <div class="stat-card success">
+                            <span class="stat-number" id="stat-completed">0</span>
+                            <span class="stat-label">Concluídas</span>
+                        </div>
+                        <div class="stat-card warning">
+                            <span class="stat-number" id="stat-transit">0</span>
+                            <span class="stat-label">Em Trânsito</span>
+                        </div>
+                        <div class="stat-card pending">
+                            <span class="stat-number" id="stat-pending">0</span>
+                            <span class="stat-label">Pendentes</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Gráfico -->
+                    <div class="chart-container">
+                        <canvas id="deliveries-chart"></canvas>
+                    </div>
+                    
+                    <!-- Mapa -->
+                    <div class="map-container">
+                        <h3>Motoristas em Tempo Real</h3>
+                        <div id="drivers-map" class="map-placeholder">
+                            <p>Mapa com localização dos motoristas</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Lista de Motoristas -->
+                    <div class="drivers-list-section">
+                        <h3>Motoristas Conectados</h3>
+                        <div id="connected-drivers" class="drivers-list">
+                            <p class="empty-state">Nenhum motorista conectado</p>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Motoristas -->
+                <section id="admin-drivers" class="admin-section">
+                    <h2>Motoristas</h2>
+                    
+                    <!-- Solicitações Pendentes -->
+                    <div class="requests-section">
+                        <h3>Solicitações Pendentes</h3>
+                        <div id="pending-requests" class="requests-list">
+                            <p class="empty-state">Nenhuma solicitação pendente</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Motoristas Aprovados -->
+                    <div class="approved-drivers-section">
+                        <h3>Motoristas Aprovados</h3>
+                        <div id="approved-drivers" class="drivers-list">
+                            <p class="empty-state">Nenhum motorista aprovado</p>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Entregas -->
+                <section id="admin-deliveries" class="admin-section">
+                    <h2>Entregas</h2>
+                    
+                    <div class="delivery-filters">
+                        <select id="delivery-filter" onchange="filterDeliveries()">
+                            <option value="all">Todas</option>
+                            <option value="pending">Pendentes</option>
+                            <option value="in_route">Em Rota</option>
+                            <option value="at_client">No Cliente</option>
+                            <option value="delivered">Entregues</option>
+                            <option value="cancelled">Canceladas</option>
+                        </select>
+                    </div>
+                    
+                    <div id="all-deliveries" class="deliveries-list">
+                        <p class="empty-state">Nenhuma entrega</p>
+                    </div>
+                    
+                    <button class="fab-btn" onclick="showNewDeliveryModal()">+ Nova Entrega</button>
+                </section>
+                
+                <!-- Relatórios -->
+                <section id="admin-reports" class="admin-section">
+                    <h2>Relatórios</h2>
+                    <div class="reports-container">
+                        <p>Relatórios detalhados de entregas e motoristas</p>
+                    </div>
+                </section>
+                
+                <!-- Perfil -->
+                <section id="admin-profile" class="admin-section">
+                    <h2>Perfil</h2>
+                    <div class="profile-info">
+                        <div class="profile-item">
+                            <label>Nome</label>
+                            <span id="admin-profile-name">--</span>
+                        </div>
+                        <div class="profile-item">
+                            <label>E-mail</label>
+                            <span id="admin-profile-email">--</span>
+                        </div>
+                        <div class="profile-item">
+                            <label>Empresa</label>
+                            <span id="admin-profile-company">--</span>
+                        </div>
+                    </div>
+                    
+                    <button class="logout-btn" onclick="handleLogout()">🚪 Sair</button>
+                    <button class="switch-btn" onclick="switchRole()">🔄 Trocar para Motorista</button>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL NOVA ENTREGA ==================== -->
+    <div id="new-delivery-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Nova Entrega</h3>
+                <button class="close-btn" onclick="closeModal('new-delivery-modal')">×</button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Cliente</label>
+                    <input type="text" id="delivery-client" placeholder="Nome do cliente" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Endereço</label>
+                    <input type="text" id="delivery-addr" placeholder="Rua, número" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Bairro</label>
+                    <input type="text" id="delivery-neighborhood" placeholder="Bairro">
+                </div>
+                
+                <div class="form-group">
+                    <label>Cidade</label>
+                    <input type="text" id="delivery-city" placeholder="Cidade">
+                </div>
+                
+                <div class="form-group">
+                    <label>Observações</label>
+                    <textarea id="delivery-obs" placeholder="Observações adicionais"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Prioridade</label>
+                    <select id="delivery-priority">
+                        <option value="normal">Normal</option>
+                        <option value="high">Alta</option>
+                        <option value="urgent">Urgente</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <button class="cancel-btn" onclick="closeModal('new-delivery-modal')">Cancelar</button>
+                <button class="confirm-btn" onclick="createDelivery()">Criar Entrega</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL DETALHES ENTREGA ==================== -->
+    <div id="delivery-detail-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Detalhes da Entrega</h3>
+                <button class="close-btn" onclick="closeModal('delivery-detail-modal')">×</button>
+            </div>
+            
+            <div class="modal-body">
+                <div id="delivery-detail-content"></div>
+                
+                <!-- Stepper de Status -->
+                <div class="status-stepper">
+                    <div class="step" data-step="pending">
+                        <div class="step-circle">⏳</div>
+                        <span>Pendente</span>
+                    </div>
+                    <div class="step" data-step="in_route">
+                        <div class="step-circle">🔄</div>
+                        <span>Em Rota</span>
+                    </div>
+                    <div class="step" data-step="at_client">
+                        <div class="step-circle">📍</div>
+                        <span>No Cliente</span>
+                    </div>
+                    <div class="step" data-step="delivered">
+                        <div class="step-circle">✅</div>
+                        <span>Entregue</span>
+                    </div>
+                </div>
+                
+                <!-- Ações -->
+                <div class="delivery-actions">
+                    <button class="action-btn" onclick="updateDeliveryStatus('in_route')">🚀 Iniciar Rota</button>
+                    <button class="action-btn" onclick="updateDeliveryStatus('at_client')">📍 Cheguei no Cliente</button>
+                    <button class="action-btn" onclick="updateDeliveryStatus('delivered')">✅ Finalizar</button>
+                    <button class="cancel-action-btn" onclick="cancelDelivery()">❌ Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== GPS CARD ==================== -->
+    <div id="gps-card" class="gps-card">
+        <div class="gps-header">
+            <span>📍 Localização em Tempo Real</span>
+            <span class="gps-live-indicator">🔴 Ao Vivo</span>
+        </div>
+        <div class="gps-info">
+            <div class="gps-item">
+                <label>Latitude</label>
+                <span id="gps-lat">--</span>
+            </div>
+            <div class="gps-item">
+                <label>Longitude</label>
+                <span id="gps-lng">--</span>
+            </div>
+            <div class="gps-item">
+                <label>Velocidade</label>
+                <span id="gps-speed">-- km/h</span>
+            </div>
+            <div class="gps-item">
+                <label>Precisão</label>
+                <span id="gps-accuracy">-- m</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="firebase-config.js"></script>
+    <script src="firebase-init.js"></script>
+    <script src="empresa-codes.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
